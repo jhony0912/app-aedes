@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APP AEDES — Sistema Predictivo de Riesgo Epidémico de Dengue</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --teal-dark:  #0a2a2a;
+    --teal-mid:   #0f3d3d;
+    --teal-bright:#2eb8a0;
+    --teal-glow:  #1a7a6a;
+    --yellow:     #f4c842;
+    --red:        #ef4444;
+    --green:      #22c55e;
+    --white:      #f0faf8;
+    --muted:      #7ab8b0;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--teal-dark);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE TEXTURE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 80px 24px;
+    overflow: hidden;
+  }
+
+  .hero::after {
+    content: '';
+    position: absolute;
+    width: 700px; height: 700px;
+    background: radial-gradient(circle, rgba(46,184,160,0.15) 0%, transparent 70%);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .mosquito-bg {
+    position: absolute;
+    font-size: 320px;
+    opacity: 0.03;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    user-select: none;
+    animation: float 8s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translate(-50%, -50%) rotate(-5deg); }
+    50%       { transform: translate(-50%, -52%) rotate(5deg); }
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(46,184,160,0.15);
+    border: 1px solid rgba(46,184,160,0.3);
+    border-radius: 999px;
+    padding: 6px 16px;
+    font-size: 13px;
+    color: var(--teal-bright);
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.05em;
+    margin-bottom: 32px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .badge::before {
+    content: '';
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--teal-bright);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%       { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(36px, 6vw, 72px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin-bottom: 8px;
+    animation: fadeUp 0.7s 0.1s ease both;
+  }
+
+  h1 span { color: var(--teal-bright); }
+
+  .subtitle {
+    font-size: clamp(16px, 2vw, 20px);
+    color: var(--muted);
+    font-weight: 300;
+    max-width: 600px;
+    line-height: 1.6;
+    margin-bottom: 48px;
+    animation: fadeUp 0.7s 0.2s ease both;
+  }
+
+  .hero-cta {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+    animation: fadeUp 0.7s 0.3s ease both;
+  }
+
+  .btn-primary {
+    background: var(--teal-bright);
+    color: var(--teal-dark);
+    border: none;
+    padding: 14px 32px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 0.2s, box-shadow 0.2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(46,184,160,0.4);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--white);
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 14px 32px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    transition: border-color 0.2s, background 0.2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--teal-bright);
+    background: rgba(46,184,160,0.08);
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── METRICS STRIP ── */
+  .metrics-strip {
+    position: relative;
+    background: var(--teal-mid);
+    border-top: 1px solid rgba(46,184,160,0.15);
+    border-bottom: 1px solid rgba(46,184,160,0.15);
+    padding: 40px 24px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1px;
+    background: linear-gradient(rgba(46,184,160,0.1), rgba(46,184,160,0.1));
+  }
+
+  .metric {
+    background: var(--teal-mid);
+    padding: 32px 24px;
+    text-align: center;
+    transition: background 0.2s;
+  }
+
+  .metric:hover { background: rgba(46,184,160,0.08); }
+
+  .metric-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+
+  .metric-label {
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-weight: 500;
+  }
+
+  .metric-sub {
+    font-size: 12px;
+    color: rgba(122,184,176,0.6);
+    margin-top: 4px;
+  }
+
+  /* ── SECTION ── */
+  .section {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 96px 24px;
+  }
+
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--teal-bright);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-size: clamp(28px, 4vw, 42px);
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 24px;
+  }
+
+  .section-body {
+    font-size: 17px;
+    color: var(--muted);
+    line-height: 1.8;
+    max-width: 640px;
+  }
+
+  /* ── PIPELINE ── */
+  .pipeline {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 2px;
+    margin-top: 64px;
+    border: 1px solid rgba(46,184,160,0.15);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .pipeline-step {
+    background: var(--teal-mid);
+    padding: 32px 24px;
+    position: relative;
+    transition: background 0.2s;
+  }
+
+  .pipeline-step:hover { background: rgba(46,184,160,0.1); }
+
+  .step-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 48px;
+    font-weight: 700;
+    color: rgba(46,184,160,0.15);
+    line-height: 1;
+    margin-bottom: 12px;
+  }
+
+  .step-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--teal-bright);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+  }
+
+  .step-body {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* ── RISK LEVELS ── */
+  .risk-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-top: 48px;
+  }
+
+  .risk-card {
+    border-radius: 16px;
+    padding: 32px 24px;
+    border: 1px solid;
+    transition: transform 0.2s;
+  }
+
+  .risk-card:hover { transform: translateY(-4px); }
+
+  .risk-card.exito {
+    background: rgba(34,197,94,0.05);
+    border-color: rgba(34,197,94,0.2);
+  }
+
+  .risk-card.rango {
+    background: rgba(244,200,66,0.05);
+    border-color: rgba(244,200,66,0.2);
+  }
+
+  .risk-card.brote {
+    background: rgba(239,68,68,0.05);
+    border-color: rgba(239,68,68,0.2);
+  }
+
+  .risk-dot {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    margin-bottom: 16px;
+  }
+
+  .risk-name {
+    font-family: 'Space Mono', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .risk-desc {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* ── TEAM ── */
+  .team-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-top: 48px;
+  }
+
+  .team-card {
+    background: var(--teal-mid);
+    border: 1px solid rgba(46,184,160,0.15);
+    border-radius: 12px;
+    padding: 24px;
+    transition: border-color 0.2s;
+  }
+
+  .team-card:hover { border-color: var(--teal-bright); }
+
+  .team-avatar {
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--teal-bright), var(--teal-glow));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--teal-dark);
+    margin-bottom: 16px;
+  }
+
+  .team-name {
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 4px;
+  }
+
+  .team-role {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* ── SOURCES ── */
+  .sources-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px;
+    margin-top: 48px;
+  }
+
+  .source-chip {
+    background: var(--teal-mid);
+    border: 1px solid rgba(46,184,160,0.15);
+    border-radius: 10px;
+    padding: 20px 16px;
+    text-align: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--teal-bright);
+    transition: background 0.2s, border-color 0.2s;
+  }
+
+  .source-chip:hover {
+    background: rgba(46,184,160,0.1);
+    border-color: var(--teal-bright);
+  }
+
+  .source-sub {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 400;
+    margin-top: 6px;
+    display: block;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    border-top: 1px solid rgba(46,184,160,0.15);
+    padding: 48px 24px;
+    text-align: center;
+  }
+
+  .footer-logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--teal-bright);
+    margin-bottom: 8px;
+  }
+
+  .footer-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 24px;
+  }
+
+  .footer-links {
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .footer-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13px;
+    transition: color 0.2s;
+  }
+
+  .footer-links a:hover { color: var(--teal-bright); }
+
+  /* ── DIVIDER ── */
+  .divider {
+    border: none;
+    border-top: 1px solid rgba(46,184,160,0.1);
+    margin: 0;
+  }
+
+  /* ── SCROLL ANIMATIONS ── */
+  .reveal {
+    opacity: 0;
+    transform: translateY(32px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @media (max-width: 600px) {
+    .risk-grid { grid-template-columns: 1fr; }
+    h1 { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="mosquito-bg">🦟</div>
+  <div class="badge">Grupo 6 · Pontificia Universidad Javeriana · 2026</div>
+  <h1>APP <span>AEDES</span></h1>
+  <p class="subtitle">Sistema predictivo de riesgo epidémico de dengue a escala municipal en Colombia con horizonte de anticipación de 1 a 3 meses.</p>
+  <div class="hero-cta">
+    <a href="https://github.com/jhony0912/app-aedes" class="btn-primary">Ver repositorio →</a>
+    <a href="#proyecto" class="btn-secondary">Conocer el proyecto</a>
+  </div>
+</section>
+
+<!-- METRICS STRIP -->
+<div class="metrics-strip">
+  <div class="metric">
+    <div class="metric-value" style="color:var(--teal-bright)">0.72</div>
+    <div class="metric-label">Macro F1-Score</div>
+    <div class="metric-sub">LightGBM M4</div>
+  </div>
+  <div class="metric">
+    <div class="metric-value" style="color:var(--green)">91.7%</div>
+    <div class="metric-label">Precisión Brote</div>
+    <div class="metric-sub">9 de 10 alertas correctas</div>
+  </div>
+  <div class="metric">
+    <div class="metric-value" style="color:var(--yellow)">74.8%</div>
+    <div class="metric-label">Exactitud Global</div>
+    <div class="metric-sub">Hold-out 2022–2023</div>
+  </div>
+  <div class="metric">
+    <div class="metric-value" style="color:var(--red)">2.5%</div>
+    <div class="metric-label">Error Catastrófico</div>
+    <div class="metric-sub">Brote clasificado como Éxito</div>
+  </div>
+  <div class="metric">
+    <div class="metric-value" style="color:var(--white)">1.060</div>
+    <div class="metric-label">Municipios</div>
+    <div class="metric-sub">Cobertura nacional</div>
+  </div>
+  <div class="metric">
+    <div class="metric-value" style="color:var(--teal-bright)">18</div>
+    <div class="metric-label">Años de datos</div>
+    <div class="metric-sub">2007 – 2024</div>
+  </div>
+</div>
+
+<hr class="divider">
+
+<!-- PROYECTO -->
+<section class="section reveal" id="proyecto">
+  <div class="section-label">El problema</div>
+  <h2 class="section-title">Colombia enfrenta la peor epidemia de dengue de su historia</h2>
+  <p class="section-body">En 2024 se registraron 314.657 casos y 284 muertes. La respuesta institucional es reactiva: las intervenciones se activan después de que los casos ocurren, perdiendo la ventana biológica de 17 a 30 días de anticipación. APP AEDES cambia eso.</p>
+
+  <div class="pipeline">
+    <div class="pipeline-step">
+      <div class="step-num">S1</div>
+      <div class="step-title">Ingesta y fusión</div>
+      <div class="step-body">202.176 registros · 5 fuentes · SISPRO, WorldClim, Google Earth Engine, NOAA, DANE-DIVIPOLA</div>
+    </div>
+    <div class="pipeline-step">
+      <div class="step-num">S2</div>
+      <div class="step-title">Target y preproceso</div>
+      <div class="step-body">Canal endémico de Bortman · 5 métodos de imputación (M1–M5) · 3 clases de riesgo</div>
+    </div>
+    <div class="pipeline-step">
+      <div class="step-num">S3</div>
+      <div class="step-title">Feature engineering</div>
+      <div class="step-body">PCA · Lags climáticos 1–3 meses · Variables cíclicas · nivel_endemico (+20 pts F1)</div>
+    </div>
+    <div class="pipeline-step">
+      <div class="step-num">S4</div>
+      <div class="step-title">Modelado</div>
+      <div class="step-body">LightGBM · XGBoost · Random Forest · CatBoost · Validación temporal hold-out</div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- NIVELES DE RIESGO -->
+<section class="section reveal">
+  <div class="section-label">Metodología · Canal Endémico de Bortman</div>
+  <h2 class="section-title">Tres categorías accionables</h2>
+  <p class="section-body">El modelo no predice un número de casos — predice el nivel de riesgo relativo al historial propio de cada municipio, usando el estándar oficial del INS.</p>
+
+  <div class="risk-grid">
+    <div class="risk-card exito">
+      <div class="risk-dot" style="background:#22c55e"></div>
+      <div class="risk-name" style="color:#22c55e">Éxito</div>
+      <div class="risk-desc">Casos por debajo del límite inferior del canal endémico. El municipio está mejor que su propio historial.</div>
+    </div>
+    <div class="risk-card rango">
+      <div class="risk-dot" style="background:#f4c842"></div>
+      <div class="risk-name" style="color:#f4c842">En Rango</div>
+      <div class="risk-desc">Dentro del comportamiento histórico esperado. Vigilancia rutinaria.</div>
+    </div>
+    <div class="risk-card brote">
+      <div class="risk-dot" style="background:#ef4444"></div>
+      <div class="risk-name" style="color:#ef4444">Brote</div>
+      <div class="risk-desc">Casos superan el límite superior del canal. Intervención prioritaria requerida.</div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- FUENTES -->
+<section class="section reveal">
+  <div class="section-label">Datos</div>
+  <h2 class="section-title">5 fuentes integradas</h2>
+  <div class="sources-grid">
+    <div class="source-chip">SISPRO<span class="source-sub">Casos confirmados 2007–2024</span></div>
+    <div class="source-chip">WorldClim<span class="source-sub">Temperatura y precipitación 1 km²</span></div>
+    <div class="source-chip">Google Earth Engine<span class="source-sub">NDVI + Dew Point satelital</span></div>
+    <div class="source-chip">NOAA<span class="source-sub">Índices ENSO Niño/Niña</span></div>
+    <div class="source-chip">DANE-DIVIPOLA<span class="source-sub">1.060 municipios Colombia</span></div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- EQUIPO -->
+<section class="section reveal">
+  <div class="section-label">Equipo</div>
+  <h2 class="section-title">Grupo 6 — MGLS Solutions</h2>
+  <p class="section-body">Especialización en Inteligencia Artificial · Pontificia Universidad Javeriana · Bogotá, Colombia · 2026</p>
+  <div class="team-grid">
+    <div class="team-card">
+      <div class="team-avatar">JB</div>
+      <div class="team-name">Jhon Beltrán</div>
+      <div class="team-role">Data Analyst · Product Tester</div>
+    </div>
+    <div class="team-card">
+      <div class="team-avatar">SS</div>
+      <div class="team-name">Sergio Salas</div>
+      <div class="team-role">Colombia Pipeline · Frontend</div>
+    </div>
+    <div class="team-card">
+      <div class="team-avatar">DD</div>
+      <div class="team-name">Diego Domínguez</div>
+      <div class="team-role">XGBoost Modeling · Pipeline</div>
+    </div>
+    <div class="team-card">
+      <div class="team-avatar">LG</div>
+      <div class="team-name">Laura Gómez</div>
+      <div class="team-role">Variables satelitales · Frontend</div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">APP AEDES 🦟</div>
+  <div class="footer-sub">Sistema Predictivo de Riesgo Epidémico de Dengue · Colombia</div>
+  <div class="footer-links">
+    <a href="https://github.com/jhony0912/app-aedes">GitHub</a>
+    <a href="https://www.javeriana.edu.co">Pontificia Universidad Javeriana</a>
+    <a href="https://www.ins.gov.co">Instituto Nacional de Salud</a>
+  </div>
+</footer>
+
+<script>
+  // Scroll reveal
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        observer.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+  // Smooth scroll
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      document.querySelector(a.getAttribute('href'))
+        ?.scrollIntoView({ behavior: 'smooth' });
+    });
+  });
+</script>
+</body>
+</html>
